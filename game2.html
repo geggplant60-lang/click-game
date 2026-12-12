@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>ランダムクリックゲーム</title>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background-color: #0d0d0d;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+
+    /* 初期画面：中央のアイコン */
+    #main-icon {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ff7eb3, #ff2a70);
+      box-shadow: 0 0 25px rgba(255, 42, 112, 0.5);
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+      font-size: 32px;
+      user-select: none;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    #main-icon:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 35px rgba(255, 42, 112, 0.8);
+    }
+    #main-icon:active {
+      transform: scale(0.94);
+    }
+
+    /* 再生ステージ */
+    #media-stage {
+      display: none;
+      width: 100vw;
+      height: 100vh;
+      justify-content: center;
+      align-items: center;
+      background: #000;
+    }
+
+    #reward-image {
+      max-width: 90vw;
+      max-height: 90vh;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 初期画面：中央アイコン -->
+  <div id="main-icon">♥</div>
+
+  <!-- シーン表示エリア -->
+  <div id="media-stage">
+    <img id="reward-image" src="" alt="シーン画像">
+  </div>
+
+  <!-- 音声プレイヤー -->
+  <audio id="reward-audio"></audio>
+
+  <script>
+    // ▼ 画像と対応する .wav ファイルの設定
+    // 同じフォルダに各 .wav ファイルを置いてください（まだ用意していない場合は仮の音が鳴り、2秒後に戻ります）
+    const scenes = [
+      { image: 'desafio.jpg', audio: 'desafio.wav', fallbackFreq: 880.00 },
+      { image: 'kiiwa.jpg', audio: 'kiiwa.wav', fallbackFreq: 523.25 },
+      { image: 'koredekimariyo.jpg', audio: 'koredekimariyo.wav', fallbackFreq: 659.25 },
+      { image: 'toosan.jpg', audio: 'toosan.wav', fallbackFreq: 783.99 },
+
+    ];
+
+    const icon = document.getElementById('main-icon');
+    const stage = document.getElementById('media-stage');
+    const rewardImage = document.getElementById('reward-image');
+    const rewardAudio = document.getElementById('reward-audio');
+
+    let lastIndex = -1;
+    let fallbackTimer = null;
+
+    // 直前と被らないランダムなインデックスを返す
+    function getNextIndex() {
+      if (scenes.length <= 1) return 0;
+      let next;
+      do {
+        next = Math.floor(Math.random() * scenes.length);
+      } while (next === lastIndex);
+      lastIndex = next;
+      return next;
+    }
+
+    // 初期画面へ戻す
+    function backToInitial() {
+      clearTimeout(fallbackTimer);
+      rewardAudio.pause();
+      rewardAudio.currentTime = 0;
+      rewardAudio.onended = null;
+      stage.style.display = 'none';
+      icon.style.display = 'flex';
+    }
+
+    // .wav ファイルが無い／再生できない場合のフォールバック（仮音＋2秒で復帰）
+    function runFallback(freq) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.8);
+      } catch (_) {}
+
+      fallbackTimer = setTimeout(backToInitial, 2000);
+    }
+
+    icon.addEventListener('click', () => {
+      clearTimeout(fallbackTimer);
+      const selected = scenes[getNextIndex()];
+
+      icon.style.display = 'none';
+      stage.style.display = 'flex';
+      rewardImage.src = selected.image;
+
+      // .wav の再生が終わったら初期画面へ戻る
+      rewardAudio.onended = backToInitial;
+      rewardAudio.src = selected.audio;
+      rewardAudio.currentTime = 0;
+
+      rewardAudio.play().catch(() => {
+        // .wav 未配置や再生エラー時はフォールバックで動作
+        runFallback(selected.fallbackFreq);
+      });
+    });
+  </script>
+
+</body>
+</html>
